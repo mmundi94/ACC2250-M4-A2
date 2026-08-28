@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Interpret and Forecast</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F6F3F8;
+    --bg-2:#EDE7F2;
+    --card:#FFFFFF;
+    --ink:#1E1730;
+    --body:#453D57;
+    --muted:#6F6684;
+    --line:#E7E2EE;
+    --line-2:#D6CFE2;
+
+    --budget:#0B5394;   --budget-soft:#DEEAF6;  --budget-ink:#083F71;   /* Budget column */
+    --actual:#741B47;   --actual-soft:#F5DEE9;  --actual-ink:#5A1438;   /* Actual column */
+    --forecast:#134F5C; --forecast-soft:#D6E8EB;--forecast-ink:#0E3C46; /* Forecast column */
+    --violet:#582FC1;   --violet-soft:#E7E0FA;  --violet-ink:#432499;   /* brand / stage 2 */
+    --yellow:#FFFF02;   --yellow-ink:#4A4A00;                            /* sparing highlight */
+
+    --fav:#0E7C46;   --fav-soft:#DBF1E4;
+    --unfav:#B4600A; --unfav-soft:#FBEBCC;
+    --ok:#157F4B;  --ok-soft:#DBF1E4;  --ok-ink:#0F6339;
+    --no:#C23A34;  --no-soft:#FADEDC;  --no-ink:#94271F;
+
+    --focus:#1E1730;
+    --radius:16px;
+    --shadow:0 2px 0 rgba(30,23,48,.05), 0 14px 30px rgba(116,27,71,.10);
+    --shadow-sm:0 1px 0 rgba(30,23,48,.04), 0 6px 14px rgba(116,27,71,.08);
+    --body-font:"Poppins", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --head-font:"Sora", "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{margin:0; font-family:var(--body-font); color:var(--body); background:var(--bg); background-image:radial-gradient(120% 52% at 100% 0%, var(--bg-2), transparent 55%); line-height:1.6; font-size:16px; -webkit-font-smoothing:antialiased;}
+  body::before{content:""; position:fixed; inset:0; z-index:9999; pointer-events:none; background-image:var(--grain); opacity:.05; mix-blend-mode:multiply;}
+  .wrap{max-width:920px; margin:0 auto; padding:clamp(12px,3vw,30px);}
+  h1,h2,h3{font-family:var(--head-font); color:var(--ink); letter-spacing:-.015em;}
+  p{margin:0 0 14px;}
+  .num{font-family:var(--head-font); font-variant-numeric:tabular-nums;}
+
+  /* Masthead: maroon->violet->blue */
+  .mast{position:relative; overflow:hidden; border-radius:18px; color:#fff; background:linear-gradient(118deg, #57123A 0%, #582FC1 55%, #0B5394 100%); box-shadow:var(--shadow);}
+  .mast::after{content:""; position:absolute; inset:0; background-image:var(--grain); opacity:.13; mix-blend-mode:overlay; pointer-events:none;}
+  .mast .inner{position:relative; z-index:1; padding:clamp(20px,3.4vw,30px);}
+  .mast .topline{display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;}
+  .mast .mark{display:flex; align-items:center; gap:12px;}
+  .mast .glyph{width:42px; height:42px; border-radius:12px; background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.3); display:flex; align-items:center; justify-content:center; flex:0 0 auto;}
+  .mast .labels .k{font-family:var(--head-font); font-size:11px; letter-spacing:.1em; color:rgba(255,255,255,.88); margin:0; text-transform:uppercase;}
+  .mast .labels .u{font-size:11.5px; letter-spacing:.03em; color:rgba(255,255,255,.82); margin:2px 0 0;}
+  .restart{display:inline-flex; align-items:center; gap:8px; font-family:var(--body-font); font-size:13.5px; font-weight:600; cursor:pointer; color:#fff; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.32); border-radius:10px; padding:9px 13px;}
+  .restart:hover{background:rgba(255,255,255,.24);}
+  .mast .tag{display:inline-block; font-size:11.5px; letter-spacing:.04em; font-weight:600; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.3); border-radius:999px; padding:5px 11px; color:#fff; margin-bottom:8px;}
+  .mast h1{color:#fff; font-size:clamp(24px,3.7vw,34px); font-weight:800; line-height:1.06; margin:16px 0 8px;}
+  .mast p{color:rgba(255,255,255,.94); max-width:64ch; margin:0; font-size:14.6px;}
+
+  /* Progress */
+  .prog{display:flex; gap:8px; margin:20px 0 6px;}
+  .pstep{flex:1; display:flex; align-items:center; gap:9px; background:var(--card); border:1.5px solid var(--line-2); border-radius:12px; padding:10px 13px;}
+  .pstep .pn{width:26px;height:26px;border-radius:8px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-family:var(--head-font);font-size:12px;font-weight:700;background:var(--bg-2);color:var(--muted);}
+  .pstep .pl{font-size:12.5px;font-weight:600;color:var(--ink);line-height:1.05;}
+  .pstep.done{border-color:var(--ok); background:var(--ok-soft);} .pstep.done .pn{background:var(--ok); color:#fff;}
+  .pstep.active{border-color:var(--accent);} .pstep.active .pn{background:var(--accent); color:#fff;}
+  .pstep[data-p="0"]{--accent:var(--budget);} .pstep[data-p="1"]{--accent:var(--violet);} .pstep[data-p="2"]{--accent:var(--forecast);}
+  @media (max-width:600px){ .pstep .pl{display:none;} .pstep{justify-content:center;} }
+
+  /* legend */
+  .legend{display:flex; gap:14px; flex-wrap:wrap; margin:14px 0 0; font-size:12px;}
+  .legend .lg{display:inline-flex; align-items:center; gap:7px; font-weight:600; color:var(--body);}
+  .legend .sw{width:12px;height:12px;border-radius:4px;flex:0 0 auto;}
+  .sw.b{background:var(--budget);} .sw.a{background:var(--actual);} .sw.f{background:var(--forecast);}
+
+  /* Stage card */
+  .stage{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:clamp(18px,3vw,26px); margin-top:14px;}
+  .stage[hidden]{display:none;}
+  .stage-head{display:flex; gap:13px; align-items:center; margin-bottom:6px;}
+  .stage-ic{width:44px;height:44px;border-radius:12px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:var(--shadow-sm);}
+  .stage-head .st{font-family:var(--head-font);font-size:11px;letter-spacing:.09em;color:var(--muted);text-transform:uppercase;margin:0;}
+  .stage-head h2{font-size:clamp(18px,2.6vw,22px);margin:2px 0 0;font-weight:800;}
+  .stage-intro{color:var(--body); margin:12px 0 16px; font-size:14.4px;}
+
+  /* worksheet rows (Stage 1) */
+  .wsheadrow{display:grid; grid-template-columns:1.4fr 1fr 1fr 1.5fr; gap:10px; padding:0 4px 8px; font-family:var(--head-font); font-size:10.5px; letter-spacing:.05em; text-transform:uppercase; color:var(--muted);}
+  .wsheadrow .h-b{color:var(--budget-ink);} .wsheadrow .h-a{color:var(--actual-ink);} .wsheadrow .h-v{color:var(--yellow-ink); background:var(--yellow); border-radius:5px; padding:2px 6px; justify-self:start;}
+  .wrow{display:grid; grid-template-columns:1.4fr 1fr 1fr 1.5fr; gap:10px; align-items:center; border:1.5px solid var(--line-2); border-radius:12px; padding:11px 13px; margin-bottom:10px; background:#fff;}
+  .wrow .rl{font-weight:600; color:var(--ink); font-size:13.8px;}
+  .wrow .cell{font-family:var(--head-font); font-weight:700; font-size:13.5px; border-radius:8px; padding:5px 9px; text-align:right;}
+  .wrow .cell.b{background:var(--budget-soft); color:var(--budget-ink);}
+  .wrow .cell.a{background:var(--actual-soft); color:var(--actual-ink);}
+  .wrow .vcell{display:flex; gap:7px; align-items:center; flex-wrap:wrap;}
+  .wrow .vin{display:flex; align-items:center; background:#fff; border:2px solid var(--line-2); border-radius:9px; overflow:hidden; max-width:118px;}
+  .wrow .vin .ad{padding:0 8px; font-family:var(--head-font); font-weight:700; color:var(--muted); background:var(--bg); align-self:stretch; display:flex; align-items:center; font-size:12.5px;}
+  .wrow .vin input{border:none; outline:none; padding:8px 8px; font-family:var(--head-font); font-size:14px; font-weight:600; color:var(--ink); width:74px; background:transparent; text-align:right;}
+  .wrow .vin.ok{border-color:var(--ok);} .wrow .vin.no{border-color:var(--no);}
+  .wrow .vck{font-family:var(--body-font); font-size:12.5px; font-weight:600; cursor:pointer; border:2px solid var(--ink); background:var(--ink); color:#fff; border-radius:9px; padding:8px 12px;}
+  .wrow .vck:disabled{opacity:.4; cursor:default;}
+  .wrow.done{border-color:var(--line-2);}
+  .chip{display:inline-flex; align-items:center; gap:5px; font-family:var(--head-font); font-size:11px; font-weight:700; padding:3px 8px; border-radius:999px;}
+  .chip.fav{color:var(--fav); background:var(--fav-soft); border:1px solid var(--fav);}
+  .chip.unfav{color:var(--unfav); background:var(--unfav-soft); border:1px solid var(--unfav);}
+  .rowfb{grid-column:1 / -1; font-size:12.6px; color:var(--body); margin-top:4px; display:none;}
+  .wrow.done .rowfb{display:block;}
+  @media (max-width:640px){
+    .wsheadrow{display:none;}
+    .wrow{grid-template-columns:1fr; gap:7px;}
+    .wrow .cell{text-align:left;}
+    .wrow .cell::before{font-family:var(--head-font); font-size:10px; letter-spacing:.05em; text-transform:uppercase; margin-right:8px; color:var(--muted);}
+    .wrow .cell.b::before{content:"Budget";} .wrow .cell.a::before{content:"Actual";}
+  }
+
+  /* comparison table (Stage 3 / summary) */
+  .ctable{border:1px solid var(--line-2); border-radius:12px; overflow:hidden; margin:14px 0;}
+  .crow{display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:0; border-bottom:1px solid var(--line);}
+  .crow:last-child{border-bottom:none;}
+  .crow.head .cc{font-family:var(--head-font); font-size:10.5px; letter-spacing:.05em; text-transform:uppercase; font-weight:700;}
+  .crow .cc{padding:10px 13px; font-size:13.4px;}
+  .crow .cc.lbl{color:var(--body); font-weight:600;}
+  .crow .cc.v{font-family:var(--head-font); font-weight:700; color:var(--ink); text-align:right;}
+  .crow.head .cc.orig{color:var(--budget-ink); background:var(--budget-soft);}
+  .crow.head .cc.fore{color:var(--forecast-ink); background:var(--forecast-soft);}
+  .crow .cc.orig{background:rgba(11,83,148,.05);}
+  .crow .cc.fore{background:rgba(19,79,92,.05);}
+  .crow.total .cc{font-weight:700; border-top:2px solid var(--line-2);}
+
+  /* generic MCQ */
+  .q{margin-top:6px;}
+  .q + .q{margin-top:16px; border-top:1px solid var(--line); padding-top:16px;}
+  .q .qp{font-weight:600; color:var(--ink); font-size:15px; margin:0 0 4px; font-family:var(--head-font);}
+  .q .qsub{font-size:13px; color:var(--muted); margin:0 0 12px;}
+  .opts{display:grid; gap:9px;}
+  .opt{display:flex; gap:10px; align-items:flex-start; text-align:left; width:100%; cursor:pointer; background:#fff; border:2px solid var(--line-2); border-radius:12px; padding:12px 14px; font-family:inherit; font-size:14.3px; color:var(--body); transition:border-color .15s ease, background .15s ease;}
+  .opt:hover:not(:disabled){border-color:var(--accent,var(--violet));}
+  .opt:disabled{cursor:default;}
+  .opt .lt{flex:0 0 auto; width:24px; height:24px; border-radius:7px; border:2px solid var(--line-2); font-family:var(--head-font); font-weight:700; font-size:12px; color:var(--muted); display:flex; align-items:center; justify-content:center; background:var(--bg);}
+  .opt[data-state="correct"]{border-color:var(--ok); background:var(--ok-soft);} .opt[data-state="correct"] .lt{border-color:var(--ok); background:var(--ok); color:#fff;}
+  .opt[data-state="wrong"]{border-color:var(--no); background:var(--no-soft);} .opt[data-state="wrong"] .lt{border-color:var(--no); background:var(--no); color:#fff;}
+  .opt[data-state="key"]{border-color:var(--ok); background:var(--ok-soft);} .opt[data-state="key"] .lt{border-color:var(--ok); background:var(--ok); color:#fff;}
+
+  /* multi-select assumptions */
+  .asm{display:grid; gap:9px;}
+  .asm .arow{display:flex; gap:11px; align-items:center; border:2px solid var(--line-2); border-radius:12px; padding:11px 14px; background:#fff; cursor:pointer;}
+  .asm .arow input{position:absolute; opacity:0; width:0; height:0;}
+  .asm .arow .bx{width:22px;height:22px;border-radius:6px;border:2px solid var(--line-2);flex:0 0 auto;display:grid;place-content:center;}
+  .asm .arow .bx::after{content:"";width:10px;height:10px;border-radius:3px;background:var(--forecast);transform:scale(0);transition:transform .12s ease;}
+  .asm .arow input:checked ~ .bx{border-color:var(--forecast);} .asm .arow input:checked ~ .bx::after{transform:scale(1);}
+  .asm .arow .at{flex:1; font-size:14px; color:var(--ink);}
+  .asm .arow .at .now{font-family:var(--head-font); font-size:12px; color:var(--muted);}
+  .asm .arow input:focus-visible ~ .bx{outline:3px solid var(--focus); outline-offset:2px;}
+  .asm .arow.correct{border-color:var(--ok); background:var(--ok-soft);}
+  .asm .arow.wrong{border-color:var(--no); background:var(--no-soft);}
+
+  /* scenario switcher */
+  .scentabs{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;}
+  .scentab{font-family:var(--body-font); font-size:13.5px; font-weight:600; cursor:pointer; border:2px solid var(--line-2); background:#fff; color:var(--ink); border-radius:11px; padding:10px 15px;}
+  .scentab[aria-pressed="true"]{border-color:var(--forecast); background:var(--forecast-soft); color:var(--forecast-ink);}
+  .scentab[aria-pressed="true"].sel{box-shadow:0 0 0 3px var(--yellow);}
+  .scenout{display:grid; gap:9px; grid-template-columns:repeat(auto-fit,minmax(140px,1fr));}
+  .scard{border:1px solid var(--line-2); border-radius:12px; padding:12px 14px; background:var(--bg);}
+  .scard .sl{font-family:var(--head-font); font-size:10.5px; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); margin:0 0 4px;}
+  .scard .sv{font-family:var(--head-font); font-weight:700; font-size:17px; color:var(--ink);}
+  .scennote{font-size:12.6px; color:var(--muted); margin-top:10px;}
+
+  .qfb{display:none; margin-top:12px; border-radius:11px; padding:11px 14px; font-size:13.6px; border:1px solid transparent;}
+  .qfb.show{display:block;}
+  .qfb.correct{background:var(--ok-soft); border-color:#a7dfc0; color:var(--ok-ink);}
+  .qfb.wrong{background:var(--no-soft); border-color:#efb8b3; color:var(--no-ink);}
+  .qfb.note{background:var(--violet-soft); border-color:#cabffb; color:var(--violet-ink);}
+  .qfb .h{font-family:var(--head-font); font-weight:700; display:flex; align-items:center; gap:7px; margin-bottom:3px;}
+
+  .prompt-msg{font-family:var(--head-font); font-size:12.5px; color:var(--no-ink); margin-top:12px; display:none;}
+  .prompt-msg.show{display:block;}
+
+  .stage-nav{display:flex; gap:12px; align-items:center; margin-top:18px; flex-wrap:wrap;}
+  .btn{font-family:var(--body-font); font-size:15px; font-weight:600; cursor:pointer; border-radius:12px; padding:12px 20px; border:2px solid transparent; display:inline-flex; align-items:center; gap:8px; transition:transform .1s ease, filter .15s ease;}
+  .btn:hover{transform:translateY(-1px);}
+  .btn-primary{background:var(--accent,var(--budget)); color:#fff; box-shadow:var(--shadow-sm);}
+  .btn-primary:hover{filter:brightness(1.1);}
+  .btn:disabled{opacity:.45; cursor:not-allowed; transform:none;}
+  .stage-nav .spacer{flex:1;}
+  .stage-nav .backlink{background:none; border:none; color:var(--muted); font-family:var(--head-font); font-size:13px; cursor:pointer; padding:8px 4px; display:inline-flex; align-items:center; gap:6px;}
+  .stage-nav .backlink:hover{color:var(--ink);}
+
+  /* summary */
+  .summary-card{background:var(--card); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); padding:clamp(20px,4vw,30px); margin-top:14px; position:relative; overflow:hidden;}
+  .summary-card[hidden]{display:none;}
+  .summary-card .rbar{position:absolute; left:0; top:0; bottom:0; width:8px; background:linear-gradient(var(--budget),var(--actual),var(--forecast));}
+  .summary-card .inner{padding-left:10px;}
+  .summary-card .done-status{display:inline-flex; align-items:center; gap:7px; font-family:var(--head-font); font-size:12px; font-weight:700; color:var(--ok-ink); background:var(--ok-soft); border:1px solid #a7dfc0; border-radius:999px; padding:5px 11px; margin-bottom:10px;}
+  .summary-card h2{font-size:clamp(20px,3.1vw,25px); margin:2px 0 12px;}
+  .sum-sec{margin-bottom:14px;}
+  .sum-sec h3{font-family:var(--head-font); font-size:12px; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); margin:0 0 8px;}
+  .sum-chips{display:flex; flex-wrap:wrap; gap:7px;}
+  .sum-chip{font-size:12.6px; border:1px solid var(--line-2); border-radius:10px; padding:7px 11px; background:var(--bg); color:var(--body);}
+  .sum-chip b{color:var(--ink); font-family:var(--head-font);}
+  .benchmark{margin-top:14px; border:1px solid var(--violet); background:var(--violet-soft); border-radius:12px; padding:13px 15px; font-size:13.8px; color:var(--violet-ink);}
+  .summary-card .restart-lg{margin-top:18px;}
+
+  footer{margin:30px 0 8px; font-family:var(--head-font); font-size:12px; color:var(--muted); letter-spacing:.03em; text-align:center;}
+  .visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;}
+
+  a:focus-visible,button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus); outline-offset:3px; border-radius:10px;}
+  .mast button:focus-visible{outline-color:#fff;}
+
+  @media (max-width:560px){
+    .btn{width:100%; justify-content:center;}
+    .stage-nav .spacer{display:none;}
+    .stage-nav{flex-direction:column-reverse; align-items:stretch;}
+    .stage-nav .backlink{align-self:center;}
+    .crow{grid-template-columns:1fr 1fr;}
+    .crow .cc.lbl{grid-column:1 / -1;}
+  }
+  @media (prefers-reduced-motion: reduce){*{animation:none!important; transition:none!important; scroll-behavior:auto!important;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- MASTHEAD -->
+  <header class="mast">
+    <div class="inner">
+      <div class="topline">
+        <div class="mark">
+          <span class="glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V9"/><path d="M10 18V5"/><path d="M16 18v-7"/><path d="M4 21h16"/><path d="M14 8l3-3 3 3"/></svg></span>
+          <div class="labels"><p class="k">Practice Activity</p><p class="u">ACC2250 &middot; Accounting for Managers</p></div>
+        </div>
+        <button type="button" class="restart" id="restart-top"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> Restart</button>
+      </div>
+      <span class="tag">Module 4 &middot; Budgets, Variances, and Forecasts</span>
+      <h1>Interpret and Forecast</h1>
+      <p>Redwood Supply's first month is in. Compare the budget with actual results, trace what drove the differences, and update the quarter forecast with the new evidence. Nothing here is stored.</p>
+      <div class="legend" aria-hidden="true">
+        <span class="lg"><span class="sw b"></span>Budget</span>
+        <span class="lg"><span class="sw a"></span>Actual</span>
+        <span class="lg"><span class="sw f"></span>Forecast</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- PROGRESS -->
+  <nav class="prog" id="prog" aria-label="Activity progress">
+    <div class="pstep active" data-p="0"><span class="pn">1</span><span class="pl">Compare</span></div>
+    <div class="pstep" data-p="1"><span class="pn">2</span><span class="pl">Drivers</span></div>
+    <div class="pstep" data-p="2"><span class="pn">3</span><span class="pl">Forecast</span></div>
+  </nav>
+
+  <main id="sim">
+
+    <!-- STAGE 1 -->
+    <section class="stage" id="stage-1" data-stage="1" style="--accent:var(--budget);" aria-labelledby="s1-h">
+      <div class="stage-head">
+        <span class="stage-ic" style="background:var(--budget);" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v16"/><path d="M16 4v16"/><path d="M4 8h8"/><path d="M12 16h8"/></svg></span>
+        <div><p class="st">Stage 1 &middot; Compare budget and actual</p><h2 id="s1-h">Calculate the first-month variances</h2></div>
+      </div>
+      <p class="stage-intro">For each line, enter the variance. Use Variance = Actual minus Budget. Higher costs give a positive variance; a lower operating income gives a negative one. Your first entry is recorded.</p>
+      <div class="wsheadrow"><span>Line</span><span class="h-b" style="text-align:right;">Budget</span><span class="h-a" style="text-align:right;">Actual</span><span class="h-v">Variance = Actual - Budget</span></div>
+      <div id="s1-rows"></div>
+      <div class="q" id="s1-nuance" style="margin-top:18px; border-top:1px solid var(--line); padding-top:16px;">
+        <p class="qp">The variable cost variance is $23,000 unfavorable. What is the best way to read that label?</p>
+        <div class="opts" role="group" aria-label="Interpretation">
+          <button type="button" class="opt" data-correct="true"><span class="lt">A</span><span>It is a signal to investigate. Costs were above budget, but the business also sold more units, so unfavorable does not automatically mean poor performance.</span></button>
+          <button type="button" class="opt"><span class="lt">B</span><span>It proves the month was managed badly.</span></button>
+          <button type="button" class="opt"><span class="lt">C</span><span>It is actually favorable because costs rose.</span></button>
+        </div>
+        <div class="qfb" role="status" aria-live="polite"></div>
+      </div>
+      <p class="prompt-msg">Check every variance and answer the question to continue.</p>
+      <div class="stage-nav"><span class="spacer"></span><button type="button" class="btn btn-primary" data-next hidden>Continue to drivers<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button></div>
+    </section>
+
+    <!-- STAGE 2 -->
+    <section class="stage" id="stage-2" data-stage="2" style="--accent:var(--violet);" aria-labelledby="s2-h" hidden>
+      <div class="stage-head">
+        <span class="stage-ic" style="background:var(--violet);" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="12" r="2.4"/><path d="M8 7l8 4"/><path d="M8 17l8-4"/></svg></span>
+        <div><p class="st">Stage 2 &middot; Trace the drivers</p><h2 id="s2-h">Read the numbers with the evidence</h2></div>
+      </div>
+      <p class="stage-intro">The month's operational evidence: sales volume rose to 7,000, average selling price fell to $49, variable cost per unit rose to $33, supplier costs increased, temporary warehouse labor increased, and large customers received volume discounts.</p>
+      <div id="s2-qs"></div>
+      <p class="prompt-msg">Answer each question to continue.</p>
+      <div class="stage-nav"><button type="button" class="backlink" data-back><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg> Back</button><span class="spacer"></span><button type="button" class="btn btn-primary" data-next hidden>Continue to forecast<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button></div>
+    </section>
+
+    <!-- STAGE 3 -->
+    <section class="stage" id="stage-3" data-stage="3" style="--accent:var(--forecast);" aria-labelledby="s3-h" hidden>
+      <div class="stage-head">
+        <span class="stage-ic" style="background:var(--forecast);" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5 3 3 7-8"/><path d="M15 7h5v5"/></svg></span>
+        <div><p class="st">Stage 3 &middot; Update the forecast</p><h2 id="s3-h">Change assumptions only with evidence</h2></div>
+      </div>
+      <p class="stage-intro">The budget stays the benchmark. Update an assumption only when the evidence shows the original is no longer appropriate. Select the assumptions to update.</p>
+      <div class="asm" id="asm" role="group" aria-label="Assumptions to update"></div>
+      <div class="qfb" id="asm-fb" role="status" aria-live="polite"></div>
+
+      <div id="forecast-block" style="display:none; margin-top:18px;">
+        <h3 style="font-size:14px; margin:0 0 4px;">Original budget vs updated forecast (full quarter)</h3>
+        <div class="ctable">
+          <div class="crow head"><span class="cc lbl">Line</span><span class="cc v orig">Original budget</span><span class="cc v fore">Updated forecast</span></div>
+          <div class="crow"><span class="cc lbl">Sales volume</span><span class="cc v orig">20,000 units</span><span class="cc v fore" id="f-vol">20,500 units</span></div>
+          <div class="crow"><span class="cc lbl">Selling price</span><span class="cc v orig">$50</span><span class="cc v fore" id="f-price">$49</span></div>
+          <div class="crow"><span class="cc lbl">Variable cost per unit</span><span class="cc v orig">$32</span><span class="cc v fore" id="f-vcu">$33</span></div>
+          <div class="crow"><span class="cc lbl">Revenue</span><span class="cc v orig">$1,000,000</span><span class="cc v fore" id="f-rev"></span></div>
+          <div class="crow"><span class="cc lbl">Variable costs</span><span class="cc v orig">$640,000</span><span class="cc v fore" id="f-vc"></span></div>
+          <div class="crow total"><span class="cc lbl">Contribution margin</span><span class="cc v orig">$360,000</span><span class="cc v fore" id="f-cm"></span></div>
+        </div>
+        <div class="q" id="s3-interp">
+          <p class="qp">Original contribution margin is $360,000; the forecast is $328,000. Which interpretation fits the evidence?</p>
+          <div class="opts" role="group" aria-label="Forecast interpretation">
+            <button type="button" class="opt" data-correct="true"><span class="lt">A</span><span>Redwood expects slightly higher volume and total revenue, but a lower selling price and higher variable cost per unit reduce the expected contribution margin.</span></button>
+            <button type="button" class="opt"><span class="lt">B</span><span>The forecast is lower, so the original budget was wrong and should be discarded.</span></button>
+            <button type="button" class="opt"><span class="lt">C</span><span>Higher volume always means a higher contribution margin, so this must be a mistake.</span></button>
+          </div>
+          <div class="qfb" role="status" aria-live="polite"></div>
+        </div>
+
+        <div id="scenario-block" style="display:none; margin-top:18px; border-top:1px solid var(--line); padding-top:16px;">
+          <h3 style="font-size:14px; margin:0 0 4px;">Scenario check</h3>
+          <p class="qsub" style="margin:0 0 12px;">Compare a few plausible cases. Pick the one to carry into your summary. These are planning alternatives, not guaranteed predictions.</p>
+          <div class="scentabs" role="group" aria-label="Scenario">
+            <button type="button" class="scentab" data-scn="expected" aria-pressed="true">Expected case</button>
+            <button type="button" class="scentab" data-scn="improved" aria-pressed="false">Improved case</button>
+            <button type="button" class="scentab" data-scn="pressure" aria-pressed="false">Pressure case</button>
+          </div>
+          <p class="qsub" id="scn-assump" style="margin:0 0 10px;"></p>
+          <div class="scenout">
+            <div class="scard"><p class="sl">Revenue</p><span class="sv" id="scn-rev"></span></div>
+            <div class="scard"><p class="sl">Variable costs</p><span class="sv" id="scn-vc"></span></div>
+            <div class="scard"><p class="sl">Contribution margin</p><span class="sv" id="scn-cm"></span></div>
+          </div>
+          <p class="scennote" id="scn-note">Expected case selected. Tap a case to compare, then continue to carry it into the summary.</p>
+        </div>
+      </div>
+
+      <p class="prompt-msg">Select the assumptions, answer the interpretation, then choose a scenario.</p>
+      <div class="stage-nav"><button type="button" class="backlink" data-back><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg> Back</button><span class="spacer"></span><button type="button" class="btn btn-primary" data-next hidden>See summary<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button></div>
+    </section>
+  </main>
+
+  <!-- SUMMARY -->
+  <section class="summary-card" id="summary" aria-labelledby="sum-h" hidden tabindex="-1">
+    <span class="rbar" aria-hidden="true"></span>
+    <div class="inner">
+      <span class="done-status"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6"/></svg> Review complete</span>
+      <h2 id="sum-h">Performance and forecast summary</h2>
+      <div id="sum-body"></div>
+      <button type="button" class="btn btn-primary restart-lg" id="restart-btm" style="--accent:var(--violet);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> Restart activity</button>
+    </div>
+  </section>
+
+  <footer>ACC2250 &middot; Accounting for Managers &middot; Practice Activity</footer>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var ICON = {
+    ok:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6"/></svg>',
+    no:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>',
+    note:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5v.01"/></svg>'
+  };
+  function money(n){ var neg=n<0; n=Math.abs(Math.round(n)); return (neg?'-$':'$')+n.toLocaleString('en-US'); }
+  function units(n){ return Math.round(n).toLocaleString('en-US')+' units'; }
+  function signed(n, isMoney){ var s = n>0?'+':(n<0?'':''); return s + (isMoney?money(n):(Math.round(n).toLocaleString('en-US'))); }
+
+  var cleanNum = function(s){ return parseFloat(String(s).replace(/[^0-9.\-]/g,'')); };
+
+  // ---- Stage 1 variance rows ----
+  var VROWS = [
+    {key:'vol', lab:'Sales volume', b:6500, a:7000, unit:'units', fav:true, fb:'Variance = 7,000 - 6,500 = +500 units. More units than planned is a favorable direction. Note that favorable direction does not by itself confirm the month was better overall.'},
+    {key:'rev', lab:'Revenue', b:325000, a:343000, unit:'$', fav:true, fb:'Variance = $343,000 - $325,000 = +$18,000. Revenue above budget is favorable. It happened even though the average selling price fell, which you will trace next.'},
+    {key:'vc', lab:'Variable costs', b:208000, a:231000, unit:'$', fav:false, fb:'Variance = $231,000 - $208,000 = +$23,000. Costs above budget are unfavorable in direction, but higher volume and a higher cost per unit both contributed, so it is a signal to investigate.'},
+    {key:'fc', lab:'Fixed costs', b:93000, a:95000, unit:'$', fav:false, fb:'Variance = $95,000 - $93,000 = +$2,000. Above budget, so unfavorable in direction, but it is small relative to the others.'},
+    {key:'oi', lab:'Operating income', b:24000, a:17000, unit:'$', fav:false, fb:'Variance = $17,000 - $24,000 = -$7,000. Operating income came in below budget, an unfavorable result that the higher costs and lower price help explain.'}
+  ];
+  var s1host = document.getElementById('s1-rows');
+  VROWS.forEach(function(r){
+    r.variance = r.a - r.b;
+    var div = document.createElement('div');
+    div.className = 'wrow';
+    var bDisp = r.unit==='$' ? money(r.b) : units(r.b);
+    var aDisp = r.unit==='$' ? money(r.a) : units(r.a);
+    var ad = r.unit==='$' ? '<span class="ad">$</span>' : '';
+    var adU = r.unit==='units' ? '<span class="ad">u</span>' : '';
+    div.innerHTML =
+      '<span class="rl">'+r.lab+'</span>'+
+      '<span class="cell b">'+bDisp+'</span>'+
+      '<span class="cell a">'+aDisp+'</span>'+
+      '<span class="vcell"><span class="vin">'+ad+'<input type="text" inputmode="numeric" aria-label="'+r.lab+' variance, actual minus budget" />'+adU+'</span>'+
+      '<button type="button" class="vck">Check</button></span>'+
+      '<span class="rowfb"></span>';
+    s1host.appendChild(div);
+    var input = div.querySelector('input'), wrap = div.querySelector('.vin'), btn = div.querySelector('.vck'), fb = div.querySelector('.rowfb');
+    function submit(){
+      if(div.dataset.done) return;
+      var val = cleanNum(input.value);
+      if(isNaN(val)){ input.focus(); return; }
+      div.dataset.done='1';
+      var right = Math.abs(val - r.variance) < 0.5;
+      input.disabled=true; btn.disabled=true; wrap.classList.add(right?'ok':'no'); div.classList.add('done');
+      var chip = '<span class="chip '+(r.fav?'fav':'unfav')+'">'+(r.fav?'Favorable':'Unfavorable')+'</span>';
+      fb.innerHTML = (right?'':'<b>Correct variance: '+signed(r.variance, r.unit==='$')+(r.unit==='units'?' units':'')+'.</b> ') + r.fb + ' &nbsp; ' + chip;
+      div.dispatchEvent(new CustomEvent('answered',{bubbles:true}));
+    }
+    btn.addEventListener('click', submit);
+    input.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); submit(); } });
+  });
+
+  // ---- generic single MCQ wiring ----
+  function wireSingle(qEl, explain, onDone){
+    var opts = Array.prototype.slice.call(qEl.querySelectorAll('.opt'));
+    var fb = qEl.querySelector('.qfb');
+    var locked=false;
+    opts.forEach(function(btn){
+      btn.addEventListener('click', function(){
+        if(locked) return; locked=true;
+        var right = btn.dataset.correct==='true';
+        opts.forEach(function(b){ b.disabled=true; });
+        if(right){ btn.setAttribute('data-state','correct'); }
+        else { btn.setAttribute('data-state','wrong'); opts.forEach(function(b){ if(b.dataset.correct==='true') b.setAttribute('data-state','key'); }); }
+        fb.className='qfb show '+(right?'correct':'wrong');
+        fb.innerHTML='<div class="h">'+(right?ICON.ok+' Correct':ICON.no+' Recorded')+'</div><div>'+explain+'</div>';
+        if(onDone) onDone();
+      });
+    });
+  }
+
+  // Stage 1 nuance + gating
+  var s1next = document.getElementById('stage-1').querySelector('[data-next]');
+  var s1prompt = document.getElementById('stage-1').querySelector('.prompt-msg');
+  var s1total = VROWS.length + 1; var s1ans = 0;
+  document.getElementById('stage-1').addEventListener('answered', function(){ s1ans++; if(s1ans>=s1total){ s1next.hidden=false; s1prompt.classList.remove('show'); } });
+  wireSingle(document.getElementById('s1-nuance'), 'A variance label shows financial direction only. The variable cost variance is unfavorable in direction, but the business also sold 500 more units than planned, so the label is a signal to investigate, not a verdict on performance.', function(){ document.getElementById('stage-1').dispatchEvent(new CustomEvent('answered',{bubbles:true})); });
+
+  // ---- Stage 2 driver questions ----
+  var s2host = document.getElementById('s2-qs');
+  var S2 = [
+    { p:'Why did revenue beat budget even though the average selling price fell to $49?', opts:[
+        {t:'Higher sales volume (7,000 vs 6,500) more than offset the lower average selling price.', correct:true},
+        {t:'The selling price actually rose, which lifted revenue.', correct:false},
+        {t:'Fixed costs increased, which added to revenue.', correct:false} ],
+      fb:'Volume rose enough that total revenue went up even at a lower price per unit. Reading the volume driver and the price driver together explains the favorable revenue variance.' },
+    { p:'Why is the variable-cost variance not explained by higher volume alone?', opts:[
+        {t:'The business sold more units and the variable cost per unit also rose from $32 to $33 as supplier costs and temporary labor increased.', correct:true},
+        {t:'Only the number of units changed; cost per unit stayed the same.', correct:false},
+        {t:'Variable costs fell, so there is nothing to explain.', correct:false} ],
+      fb:'Two drivers are at work: more units and a higher cost per unit. Higher supplier prices and added temporary warehouse labor pushed the per-unit cost from $32 to $33, so volume alone does not account for the whole variance.' },
+    { p:'The fixed cost variance is a small $2,000 unfavorable. How much management attention does it deserve compared with the others?', opts:[
+        {t:'Less. Managers focus on differences that are large, recurring, or likely to affect future profitability, and $2,000 is minor next to the price and variable-cost changes.', correct:true},
+        {t:'The most, because any unfavorable variance is the top priority.', correct:false},
+        {t:'None, because fixed costs never matter.', correct:false} ],
+      fb:'Not every variance needs the same attention. The price decline and the higher variable cost per unit are more likely to affect future profitability, so they deserve more focus than a small $2,000 fixed-cost difference.' }
+  ];
+  S2.forEach(function(item, i){
+    var q = document.createElement('div'); q.className='q';
+    var opts = item.opts.map(function(o,oi){ return '<button type="button" class="opt" data-correct="'+(o.correct?'true':'false')+'"><span class="lt">'+String.fromCharCode(65+oi)+'</span><span>'+o.t+'</span></button>'; }).join('');
+    q.innerHTML = '<p class="qp">'+(i+1)+'. '+item.p+'</p><div class="opts" role="group" aria-label="Driver question '+(i+1)+'">'+opts+'</div><div class="qfb" role="status" aria-live="polite"></div>';
+    s2host.appendChild(q);
+  });
+  var s2next = document.getElementById('stage-2').querySelector('[data-next]');
+  var s2prompt = document.getElementById('stage-2').querySelector('.prompt-msg');
+  var s2ans=0;
+  Array.prototype.slice.call(s2host.querySelectorAll('.q')).forEach(function(q,i){
+    wireSingle(q, S2[i].fb, function(){ s2ans++; if(s2ans>=S2.length){ s2next.hidden=false; s2prompt.classList.remove('show'); } });
+  });
+
+  // ---- Stage 3 assumptions ----
+  var ASM = [
+    {key:'vol', t:'Sales volume', now:'20,000 &rarr; 20,500', update:true},
+    {key:'price', t:'Selling price', now:'$50 &rarr; $49', update:true},
+    {key:'vcu', t:'Variable cost per unit', now:'$32 &rarr; $33', update:true},
+    {key:'fc', t:'Fixed costs', now:'no new evidence', update:false},
+    {key:'cap', t:'Capacity', now:'no new evidence', update:false}
+  ];
+  var asmHost = document.getElementById('asm');
+  ASM.forEach(function(a,i){
+    var lbl = document.createElement('label'); lbl.className='arow';
+    lbl.innerHTML = '<input type="checkbox" data-update="'+(a.update?'true':'false')+'" /><span class="bx" aria-hidden="true"></span><span class="at">'+a.t+' <span class="now">('+a.now+')</span></span>';
+    asmHost.appendChild(lbl);
+  });
+  var asmFb = document.getElementById('asm-fb');
+  var forecastBlock = document.getElementById('forecast-block');
+  var scenarioBlock = document.getElementById('scenario-block');
+  var asmChecked = false;
+  // learners check the three with evidence; a Check happens when they've made selections and there is a check action.
+  // We reveal forecast once they select at least the correct set. Use a check button embedded via first interaction:
+  // simpler: add a check button
+  var asmCheckBtn = document.createElement('button');
+  asmCheckBtn.type='button'; asmCheckBtn.className='btn btn-primary'; asmCheckBtn.style.marginTop='12px'; asmCheckBtn.style.setProperty('--accent','var(--forecast)');
+  asmCheckBtn.textContent='Check assumptions';
+  asmHost.after(asmCheckBtn);
+  asmCheckBtn.addEventListener('click', function(){
+    if(asmChecked) return;
+    var rows = Array.prototype.slice.call(asmHost.querySelectorAll('.arow'));
+    asmChecked=true;
+    var allRight=true;
+    rows.forEach(function(row){
+      var inp=row.querySelector('input'); var shouldUpdate = inp.dataset.update==='true';
+      var chosen = inp.checked;
+      inp.disabled=true;
+      var right = chosen===shouldUpdate;
+      row.classList.add(right?'correct':'wrong');
+      if(!right) allRight=false;
+    });
+    asmCheckBtn.disabled=true; asmCheckBtn.style.display='none';
+    asmFb.className='qfb show '+(allRight?'correct':'note');
+    asmFb.innerHTML='<div class="h">'+(allRight?ICON.ok+' Correct':ICON.note+' How a manager would update')+'</div><div>Update the three assumptions the evidence supports: sales volume (20,500), selling price ($49), and variable cost per unit ($33). Leave fixed costs and capacity unchanged, since no new evidence suggests those assumptions are wrong. The budget stays the benchmark; only the supported assumptions move.</div>';
+    // reveal forecast
+    forecastBlock.style.display='';
+    renderForecast();
+    forecastBlock.scrollIntoView({behavior:'smooth', block:'nearest'});
+  });
+
+  // forecast values (fixed updated assumptions per scenario data)
+  var FVOL=20500, FPRICE=49, FVCU=33;
+  function renderForecast(){
+    var rev=FVOL*FPRICE, vc=FVOL*FVCU, cm=rev-vc;
+    document.getElementById('f-rev').textContent=money(rev);
+    document.getElementById('f-vc').textContent=money(vc);
+    document.getElementById('f-cm').textContent=money(cm);
+  }
+
+  // interpretation question reveals scenario block
+  var interpDone=false;
+  wireSingle(document.getElementById('s3-interp'), 'Both are true at once: volume and total revenue are a little higher, but the lower price and the higher variable cost per unit pull the contribution margin down from $360,000 to $328,000. The forecast changed because the evidence supports it, not because the budget was simply wrong.', function(){
+    interpDone=true;
+    scenarioBlock.style.display='';
+    renderScenario();
+    checkS3Ready();
+    scenarioBlock.scrollIntoView({behavior:'smooth', block:'nearest'});
+  });
+
+  // scenarios
+  var SCEN = {
+    expected:{ vol:20500, price:49, vcu:33, label:'Sales 20,500, price $49, variable cost $33' },
+    improved:{ vol:20500, price:50, vcu:32, label:'Sales 20,500, price $50, variable cost $32' },
+    pressure:{ vol:19500, price:49, vcu:34, label:'Sales 19,500, price $49, variable cost $34' }
+  };
+  var selectedScenario='expected';
+  var scnNames={expected:'Expected case', improved:'Improved case', pressure:'Pressure case'};
+  function scnCompute(k){ var s=SCEN[k]; var rev=s.vol*s.price, vc=s.vol*s.vcu, cm=rev-vc; return {rev:rev,vc:vc,cm:cm}; }
+  function renderScenario(){
+    var s=SCEN[selectedScenario], c=scnCompute(selectedScenario);
+    document.getElementById('scn-assump').innerHTML='<b>'+scnNames[selectedScenario]+':</b> '+s.label+'.';
+    document.getElementById('scn-rev').textContent=money(c.rev);
+    document.getElementById('scn-vc').textContent=money(c.vc);
+    document.getElementById('scn-cm').textContent=money(c.cm);
+    document.getElementById('scn-note').textContent=scnNames[selectedScenario]+' selected. This case will carry into your summary. Scenarios are plausible planning alternatives, not guaranteed predictions.';
+  }
+  Array.prototype.slice.call(document.querySelectorAll('.scentab')).forEach(function(tab){
+    tab.addEventListener('click', function(){
+      document.querySelectorAll('.scentab').forEach(function(t){ t.setAttribute('aria-pressed','false'); t.classList.remove('sel'); });
+      tab.setAttribute('aria-pressed','true'); tab.classList.add('sel');
+      selectedScenario = tab.getAttribute('data-scn');
+      renderScenario();
+    });
+  });
+  document.querySelector('.scentab[data-scn="expected"]').classList.add('sel');
+
+  var s3next = document.getElementById('stage-3').querySelector('[data-next]');
+  var s3prompt = document.getElementById('stage-3').querySelector('.prompt-msg');
+  function checkS3Ready(){ if(asmChecked && interpDone){ s3next.hidden=false; s3prompt.classList.remove('show'); } }
+
+  // ---- stage engine ----
+  var stages=[document.getElementById('stage-1'),document.getElementById('stage-2'),document.getElementById('stage-3')];
+  var pills=Array.prototype.slice.call(document.querySelectorAll('#prog .pstep'));
+  var summary=document.getElementById('summary');
+  var current=0;
+  function updateProg(){ pills.forEach(function(p,i){ p.classList.remove('active','done'); if(i<current) p.classList.add('done'); else if(i===current) p.classList.add('active'); }); }
+  function show(i){ stages.forEach(function(s,idx){ s.hidden=idx!==i; }); summary.hidden=true; current=i; updateProg(); window.scrollTo({top:0,behavior:'smooth'}); }
+  stages[0].querySelector('[data-next]').addEventListener('click', function(){ show(1); });
+  stages[1].querySelector('[data-back]').addEventListener('click', function(){ show(0); });
+  stages[1].querySelector('[data-next]').addEventListener('click', function(){ show(2); });
+  stages[2].querySelector('[data-back]').addEventListener('click', function(){ show(1); });
+  stages[2].querySelector('[data-next]').addEventListener('click', finish);
+
+  function finish(){
+    var c=scnCompute(selectedScenario);
+    pills.forEach(function(p){ p.classList.remove('active'); p.classList.add('done'); });
+    stages.forEach(function(s){ s.hidden=true; });
+    var origCM=360000, foreCM=328000, diff=foreCM-origCM;
+    var html='';
+    html+='<div class="sum-sec"><h3>Important first-month variances</h3><div class="sum-chips">'+
+      '<span class="sum-chip">Revenue <b>+$18,000</b> favorable</span>'+
+      '<span class="sum-chip">Variable costs <b>+$23,000</b> unfavorable</span>'+
+      '<span class="sum-chip">Fixed costs <b>+$2,000</b> unfavorable</span>'+
+      '<span class="sum-chip">Operating income <b>-$7,000</b> unfavorable</span>'+
+      '</div></div>';
+    html+='<div class="sum-sec"><h3>Main operational drivers</h3><div class="sum-chips">'+
+      '<span class="sum-chip">Higher sales volume (7,000 vs 6,500)</span>'+
+      '<span class="sum-chip">Lower average selling price ($49)</span>'+
+      '<span class="sum-chip">Higher variable cost per unit ($33)</span>'+
+      '<span class="sum-chip">Higher supplier costs</span>'+
+      '<span class="sum-chip">More temporary labor</span>'+
+      '</div></div>';
+    html+='<div class="sum-sec"><h3>Budget vs forecast (full quarter)</h3><div class="ctable">'+
+      '<div class="crow head"><span class="cc lbl">Contribution margin</span><span class="cc v orig">Original budget</span><span class="cc v fore">Updated forecast</span></div>'+
+      '<div class="crow total"><span class="cc lbl">Amount</span><span class="cc v orig">'+money(origCM)+'</span><span class="cc v fore">'+money(foreCM)+'</span></div>'+
+      '<div class="crow"><span class="cc lbl">Difference (forecast - budget)</span><span class="cc v" style="grid-column:2 / -1; text-align:right;">'+money(diff)+'</span></div>'+
+      '</div></div>';
+    html+='<div class="sum-sec"><h3>Selected scenario: '+scnNames[selectedScenario]+'</h3><div class="sum-chips">'+
+      '<span class="sum-chip">Revenue <b>'+money(c.rev)+'</b></span>'+
+      '<span class="sum-chip">Variable costs <b>'+money(c.vc)+'</b></span>'+
+      '<span class="sum-chip">Contribution margin <b>'+money(c.cm)+'</b></span>'+
+      '</div></div>';
+    html+='<div class="benchmark">The budget remains the original benchmark for the quarter. The forecast reflects updated expectations based on the first month\'s evidence, and it should change only where that evidence supports it.</div>';
+    document.getElementById('sum-body').innerHTML=html;
+    summary.hidden=false;
+    window.scrollTo({top:0,behavior:'smooth'});
+    summary.focus();
+  }
+
+  document.getElementById('restart-top').addEventListener('click', function(){ location.reload(); });
+  document.getElementById('restart-btm').addEventListener('click', function(){ location.reload(); });
+
+  updateProg();
+})();
+</script>
+</body>
+</html>
